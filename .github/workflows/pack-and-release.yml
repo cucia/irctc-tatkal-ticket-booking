@@ -1,0 +1,78 @@
+name: Pack and Release Extension
+
+# Builds the Chrome extension, packs it into a .crx (packed extension),
+# and attaches it to a GitHub Release on every tag push.
+on:
+  push:
+    tags:
+      - v*
+  pull_request:
+    branches:
+      - main
+
+permissions:
+  contents: write
+
+jobs:
+  pack:
+    runs-on: ubuntu-latest
+    steps:
+      # Checkout the repository (full history needed for the build commit stamp)
+      - name: Check out the repository
+        uses: actions/checkout@v3
+
+      # Cache Node.js modules for faster builds
+      - name: Cache Node.js modules
+        uses: actions/cache@v3
+        with:
+          path: ~/.npm
+          key: ${{ runner.os }}-node-${{ hashFiles('**/package-lock.json') }}
+          restore-keys: |
+            ${{ runner.os }}-node-
+
+      # Set up Node.js environment
+      - name: Set up Node.js
+        uses: actions/setup-node@v3
+        with:
+          node-version: "16"
+
+      # Install project dependencies
+      - name: Install dependencies
+        run: npm install
+
+      # Build Chrome Extension and React App into dist/
+      - name: Build Chrome Extension and React App
+        run: npm run build
+
+      # Pack dist/ into a signed .crx extension
+      - name: Pack extension into .crx
+        run: npm run pack
+
+      # Extract the tag name from the GitHub ref
+      - name: Get the Tag Name
+        id: get_tag
+        run: |
+          if [[ "${GITHUB_REF}" == refs/tags/* ]]; then
+            echo "tag_name=${GITHUB_REF#refs/tags/}" >> $GITHUB_ENV
+          else
+            echo "tag_name=none" >> $GITHUB_ENV
+          fi
+
+      # On tag push only: create a GitHub Release with the .crx file
+      - name: Create GitHub Release with packed extension
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ env.tag_name }}
+          # v6.4.0-beta.1, v6.5.0-rc.1, ...: anything after a hyphen is a pre-release
+          prerelease: ${{ contains(env.tag_name, '-') }}
+          generate_release_notes: true
+          files: ./packed/tatkal-ticket-booking-v${{ env.tag_name }}.crx
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      # Notify on successful tag push
+      - name: Notify on Tag Push
+        if: startsWith(github.ref, 'refs/tags/')
+        run: |
+          echo "✅ Tag push detected. Packed extension created: tatkal-ticket-booking-v${{ env.tag_name }}.crx"

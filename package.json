@@ -12,6 +12,7 @@
     "build:chrome": "cd chrome-extension && npm run build",
     "build:react": "cd react-app && npm run build",
     "build": "npm run build:chrome && npm run build:react",
+    "pack": "node scripts/pack-extension.js",
     "build:test": "node scripts/build-test.js",
     "simulate": "node scripts/simulate-booking.js",
     "screenshots": "node scripts/screenshots.js",
